@@ -1,6 +1,6 @@
 """Elite AI avatar (النخبة للتأمين) as a self-contained Flask blueprint.
 
-Install in the existing quote-saas app with two lines (see INTEGRATION.md):
+Install in the existing quote-saas app with two lines (see README.md):
 
     from elite_avatar import elite_avatar_bp
     app.register_blueprint(elite_avatar_bp)
@@ -17,11 +17,13 @@ import logging
 import os
 import re
 
-from flask import Blueprint, abort, current_app, jsonify, render_template, request
+from flask import Blueprint, Response, abort, current_app, jsonify, render_template, request
 
 from .engine import Engine
 from .llm import build_llm
-from .store import ConversationStore, HandoffQueue, RateLimiter
+from .notify import build_notifier
+from .store import RateLimiter, build_stores
+from .tts import TTSError, build_tts
 
 __all__ = ["elite_avatar_bp", "create_demo_app"]
 
@@ -41,14 +43,20 @@ class _State:
     def __init__(self):
         self.reset()
 
-    def reset(self, llm_transport=None, mode=None):
-        self.conversations = ConversationStore()
-        self.handoffs = HandoffQueue(on_new=_log_new_handoff)
-        self.limiter = RateLimiter(
-            limit=int(os.environ.get("ELITE_AVATAR_RATE_LIMIT", "20")),
-            window_seconds=60,
-        )
+    def reset(self, llm_transport=None, mode=None, db_path=None, tts_provider=None,
+              tts_transport=None, wa_transport=None, wa_synchronous=False):
+        self.notifier = build_notifier(transport=wa_transport, synchronous=wa_synchronous)
+
+        def on_new(ticket):
+            _log_new_handoff(ticket)
+            self.notifier(ticket)
+
+        self.conversations, self.handoffs = build_stores(on_new=on_new, db_path=db_path)
+        limit = int(os.environ.get("ELITE_AVATAR_RATE_LIMIT", "20"))
+        self.limiter = RateLimiter(limit=limit, window_seconds=60)
+        self.tts_limiter = RateLimiter(limit=limit, window_seconds=60)
         self.llm = build_llm(mode=mode, transport=llm_transport)
+        self.tts = build_tts(provider=tts_provider, transport=tts_transport)
         self.engine = Engine(self.handoffs, llm=self.llm)
 
 
@@ -81,7 +89,7 @@ def _same_origin():
     return origin.rstrip("/") == request.host_url.rstrip("/")
 
 
-def _guard_request():
+def _guard_request(limiter=None):
     """Checks shared by every POST endpoint. Returns an error response or None."""
     if request.headers.get("X-Elite-Avatar") != "1":
         return _error("missing_header", 400)
@@ -91,7 +99,7 @@ def _guard_request():
         return _error("too_large", 413)
     if not request.is_json:
         return _error("json_required", 415)
-    if not state.limiter.allow(_client_key()):
+    if not (limiter or state.limiter).allow(_client_key()):
         return _error("rate_limited", 429)
     return None
 
@@ -99,6 +107,14 @@ def _guard_request():
 def _payload():
     body = request.get_json(silent=True)
     return body if isinstance(body, dict) else {}
+
+
+def _reply_json(conv, reply):
+    """Remember what will be spoken (for /api/tts), save, and build the reply."""
+    data = reply.to_dict()
+    conv.last_speak, conv.last_lang = data["speak"], data["lang"]
+    state.conversations.save(conv)
+    return data
 
 
 def _max_input():
@@ -126,8 +142,9 @@ def api_start():
     lang = lang if lang in ("ar", "en", "he") else "ar"
     conv = state.conversations.create(lang=lang)
     reply = state.engine.start(conv)
-    return jsonify({"ok": True, "conversation_id": conv.id, "reply": reply.to_dict(),
-                    "demo": True, "handoff_open": False, "mode": "llm" if state.llm else "mock"})
+    return jsonify({"ok": True, "conversation_id": conv.id, "reply": _reply_json(conv, reply),
+                    "demo": True, "handoff_open": False, "tts": bool(state.tts),
+                    "mode": "llm" if state.llm else "mock"})
 
 
 @elite_avatar_bp.post("/api/message")
@@ -153,7 +170,7 @@ def api_message():
         if len(text) > _max_input():
             return _error("message_too_long", 400)
         reply = state.engine.handle(conv, text=text)
-    return jsonify({"ok": True, "reply": reply.to_dict(), "demo": True,
+    return jsonify({"ok": True, "reply": _reply_json(conv, reply), "demo": True,
                     "handoff_open": bool(conv.handoff_ticket)})
 
 
@@ -166,13 +183,37 @@ def api_handoff():
     if conv is None:
         return _error("conversation_expired", 410)
     reply = state.engine.handle(conv, action="handoff")
-    return jsonify({"ok": True, "reply": reply.to_dict(), "demo": True,
+    return jsonify({"ok": True, "reply": _reply_json(conv, reply), "demo": True,
                     "handoff_open": bool(conv.handoff_ticket)})
+
+
+@elite_avatar_bp.post("/api/tts")
+def api_tts():
+    """Audio for the conversation's LAST reply only. Text from the browser is ignored."""
+    if not state.tts:
+        return _error("tts_off", 404)
+    err = _guard_request(limiter=state.tts_limiter)
+    if err:
+        return err
+    conv = state.conversations.get(_payload().get("conversation_id"))
+    if conv is None:
+        return _error("conversation_expired", 410)
+    if not conv.last_speak:
+        return _error("nothing_to_say", 404)
+    try:
+        audio, mimetype = state.tts.synthesize(conv.last_speak, conv.last_lang)
+    except TTSError as exc:
+        log.warning("TTS failed: %s", exc)
+        return _error("tts_failed", 502)
+    resp = Response(audio, mimetype=mimetype)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 @elite_avatar_bp.get("/api/health")
 def api_health():
-    return jsonify({"ok": True, "mode": "llm" if state.llm else "mock", "demo": True})
+    return jsonify({"ok": True, "mode": "llm" if state.llm else "mock", "demo": True,
+                    "tts": bool(state.tts)})
 
 
 @elite_avatar_bp.get("/demo")
@@ -185,7 +226,8 @@ def demo_page():
 
 
 # ------------------------------------------------------------------ demo app
-def create_demo_app(mode=None, llm_transport=None):
+def create_demo_app(mode=None, llm_transport=None, db_path=None, tts_provider=None,
+                    tts_transport=None, wa_transport=None, wa_synchronous=False):
     """Stand-alone Flask app for trying the avatar without quote-saas."""
     from flask import Flask
 
@@ -194,7 +236,8 @@ def create_demo_app(mode=None, llm_transport=None):
         ELITE_AVATAR_ENABLE_DEMO_PAGE=True,
         SECRET_KEY=os.environ.get("SECRET_KEY") or os.urandom(32),
     )
-    state.reset(llm_transport=llm_transport, mode=mode)
+    state.reset(llm_transport=llm_transport, mode=mode, db_path=db_path, tts_provider=tts_provider,
+                tts_transport=tts_transport, wa_transport=wa_transport, wa_synchronous=wa_synchronous)
     app.register_blueprint(elite_avatar_bp)
 
     @app.after_request

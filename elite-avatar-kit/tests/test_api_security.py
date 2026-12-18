@@ -61,7 +61,8 @@ def test_api_responses_are_not_cached(client):
 
 
 def test_health_reports_mock_mode(client):
-    assert client.get("/elite-avatar/api/health").get_json() == {"ok": True, "mode": "mock", "demo": True}
+    assert client.get("/elite-avatar/api/health").get_json() == {"ok": True, "mode": "mock", "demo": True,
+                                                                 "tts": False}
 
 
 # ---------------------------------------------------------------- secrets

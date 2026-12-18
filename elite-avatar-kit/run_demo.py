@@ -16,9 +16,10 @@ def main():
     parser = argparse.ArgumentParser(description="Elite AI avatar demo")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=5055)
+    parser.add_argument("--db", default=None, help="SQLite file (default: memory only)")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
-    app = create_demo_app()
+    app = create_demo_app(db_path=args.db)
     print(f"\n  Elite AI avatar demo:  http://{args.host}:{args.port}/elite-avatar/demo\n")
     app.run(host=args.host, port=args.port, debug=False)
 

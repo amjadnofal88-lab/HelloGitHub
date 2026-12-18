@@ -13,7 +13,9 @@ HEADERS = {"X-Elite-Avatar": "1"}
 @pytest.fixture()
 def app(monkeypatch):
     monkeypatch.setenv("ELITE_AVATAR_MODE", "mock")
-    monkeypatch.delenv("ELITE_AVATAR_LLM_API_KEY", raising=False)
+    for name in list(os.environ):
+        if name.startswith("ELITE_AVATAR_") and name != "ELITE_AVATAR_MODE":
+            monkeypatch.delenv(name, raising=False)
     application = create_demo_app()
     application.config["TESTING"] = True
     return application

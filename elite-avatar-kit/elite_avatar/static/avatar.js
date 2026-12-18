@@ -1,7 +1,9 @@
 /* Elite AI avatar — client (النخبة للتأمين)
  * - Talks only to this site's /elite-avatar/api/* endpoints. No API keys here.
  * - Voice in:  Web Speech API (SpeechRecognition), push-to-talk only.
- * - Voice out: speechSynthesis, with mouth movement driven by the spoken text.
+ * - Voice out: the server's voice (/api/tts) when it is switched on, with the
+ *   mouth driven by the audio's loudness; otherwise the browser's own voices,
+ *   with the mouth driven by the text being spoken.
  * - Text mode always works; voice is an extra.
  */
 (function () {
@@ -74,7 +76,7 @@
     lang: UI[root.dataset.lang] ? root.dataset.lang : "ar",
     conversationId: null, busy: false, handoff: false, statusKey: "ready",
     voice: loadPref("ea-voice", "1") === "1" && "speechSynthesis" in window,
-    micNoticeShown: false, noVoiceShown: {}
+    micNoticeShown: false, noVoiceShown: {}, serverTTS: false
   };
 
   function loadPref(key, dflt) { try { var v = localStorage.getItem(key); return v === null ? dflt : v; } catch (e) { return dflt; } }
@@ -144,11 +146,15 @@
   }
 
   // ------------------------------------------------------------------ network
-  function post(path, body) {
+  function reqHeaders() {
     var headers = { "Content-Type": "application/json", "X-Elite-Avatar": "1" };
     if (csrf) { headers["X-CSRFToken"] = csrf; headers["X-CSRF-Token"] = csrf; }
+    return headers;
+  }
+
+  function post(path, body) {
     return fetch(api + path, {
-      method: "POST", credentials: "same-origin", headers: headers, body: JSON.stringify(body)
+      method: "POST", credentials: "same-origin", headers: reqHeaders(), body: JSON.stringify(body)
     }).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (j) { j.status = res.status; return j; });
     });
@@ -181,6 +187,11 @@
       setBusy(false);
       if (!j.ok) return handleError(j);
       state.conversationId = j.conversation_id;
+      state.serverTTS = !!j.tts;
+      if (state.serverTTS && voiceBtn.disabled) {
+        voiceBtn.disabled = false; state.voice = loadPref("ea-voice", "1") === "1";
+        voiceBtn.setAttribute("aria-pressed", String(state.voice)); applyLang(state.lang);
+      }
       handleReply(j.reply, j.handoff_open);
     }).catch(function () { setBusy(false); handleError(); });
   }
@@ -193,6 +204,7 @@
   function sendText(text) {
     text = (text || "").trim();
     if (!text || state.busy) return;
+    ensureAudio();
     if (!state.conversationId) { start().then(function () { sendText(text); }); return; }
     stopSpeaking();
     addMsg("user", text, "auto");
@@ -207,6 +219,7 @@
 
   function sendAction(action, label) {
     if (state.busy || !state.conversationId) return;
+    ensureAudio();
     stopSpeaking();
     if (label) addMsg("user", label, "auto");
     setBusy(true);
@@ -219,10 +232,11 @@
   }
 
   // ------------------------------------------------------------------ mouth / lip-sync
-  // Browsers do not expose the TTS audio, so the mouth follows the text being
+  // Server voice: the mouth follows the audio's loudness (Web Audio analyser).
+  // Browser voice: its audio is not exposed, so the mouth follows the text being
   // spoken: vowels open it, lip consonants close it, word boundaries resync it.
   var OPEN = /[aeiouyاآأإوىيئةeאהויע]/i, CLOSED = /[bmpfvبمفפבמ]/i, PAUSE = /[\s.,،؛;:!?؟\-–—()«»"']/;
-  var lip = { raf: 0, t0: 0, cps: 13, plan: [], cur: 0, on: false };
+  var lip = { raf: 0, t0: 0, cps: 13, plan: [], cur: 0, on: false, analyser: null, buf: null };
 
   function planFor(text) {
     var out = [];
@@ -237,6 +251,7 @@
     return out;
   }
   function lipStart(text, rate, lang) {
+    lip.analyser = null;
     lip.plan = planFor(text);
     lip.cps = (lang === "en" ? 14.5 : 12.5) * (rate || 1);
     lip.t0 = performance.now(); lip.on = true;
@@ -246,7 +261,13 @@
   function lipStop() { lip.on = false; }
   function lipTick(now) {
     var target = 0;
-    if (lip.on) {
+    if (lip.on && lip.analyser) {
+      lip.analyser.getByteTimeDomainData(lip.buf);
+      var sum = 0;
+      for (var k = 0; k < lip.buf.length; k++) { var d = (lip.buf[k] - 128) / 128; sum += d * d; }
+      var rms = Math.sqrt(sum / lip.buf.length);
+      target = rms < 0.02 ? 0 : Math.min(1, rms * 4.5);
+    } else if (lip.on) {
       var idx = Math.floor(((now - lip.t0) / 1000) * lip.cps);
       target = idx < lip.plan.length ? lip.plan[idx] : 0;
       target *= 0.85 + Math.random() * 0.3;
@@ -289,7 +310,63 @@
 
   var speakToken = 0, safetyTimer = 0;
   function speak(text, lang) {
-    if (!state.voice || !synth || !text) return;
+    if (!state.voice || !text) return;
+    if (state.serverTTS) speakServer(text, lang);
+    else speakBrowser(text, lang);
+  }
+
+  // ---- server voice
+  var audioCtx = null, audioEl = null, audioUrl = null;
+  function ensureAudio() {
+    // Called from a click or key press: browsers only allow audio after one.
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    try {
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    } catch (e) { audioCtx = null; }
+    return audioCtx;
+  }
+
+  function speakServer(text, lang) {
+    stopSpeaking();
+    var token = ++speakToken;
+    fetch(api + "/tts", {
+      method: "POST", credentials: "same-origin", headers: reqHeaders(),
+      body: JSON.stringify({ conversation_id: state.conversationId })
+    }).then(function (res) {
+      if (!res.ok) throw new Error("tts " + res.status);
+      return res.blob();
+    }).then(function (blob) {
+      if (token !== speakToken) return;
+      audioUrl = URL.createObjectURL(blob);
+      audioEl = new Audio(audioUrl);
+      var ctx = ensureAudio(), analyser = null;
+      if (ctx) {
+        try {
+          analyser = ctx.createAnalyser(); analyser.fftSize = 1024;
+          ctx.createMediaElementSource(audioEl).connect(analyser);
+          analyser.connect(ctx.destination);
+        } catch (e) { analyser = null; }
+      }
+      audioEl.onplay = function () {
+        if (token !== speakToken) return;
+        root.classList.add("ea-speaking"); setStatus("speaking");
+        if (analyser) {
+          lip.analyser = analyser; lip.buf = new Uint8Array(analyser.fftSize); lip.on = true;
+          if (!lip.raf) lip.raf = requestAnimationFrame(lipTick);
+        } else { lipStart(text, 1, lang); }
+      };
+      audioEl.onended = audioEl.onerror = function () { if (token === speakToken) stopSpeaking(); };
+      return audioEl.play();
+    }).catch(function () {
+      if (token === speakToken) speakBrowser(text, lang);   // fall back to the browser's voice
+    });
+  }
+
+  // ---- browser voice
+  function speakBrowser(text, lang) {
+    if (!synth) return;
     var voice = pickVoice(lang);
     if (!voice) {
       if (!state.noVoiceShown[lang]) { state.noVoiceShown[lang] = true; addNote(UI[lang].noVoice); }
@@ -326,6 +403,9 @@
     speakToken++;
     clearTimeout(safetyTimer);
     if (synth && (synth.speaking || synth.pending)) synth.cancel();
+    if (audioEl) { try { audioEl.pause(); } catch (e) { /* already stopped */ } audioEl = null; }
+    if (audioUrl) { URL.revokeObjectURL(audioUrl); audioUrl = null; }
+    lip.analyser = null;
     lipStop(); root.classList.remove("ea-speaking");
     if (state.statusKey === "speaking") setStatus("ready");
   }
@@ -381,6 +461,7 @@
 
   // ------------------------------------------------------------------ open / close
   function open() {
+    ensureAudio();
     panel.hidden = false; root.classList.add("ea-open");
     launcher.setAttribute("aria-expanded", "true");
     if (!state.conversationId) start();
