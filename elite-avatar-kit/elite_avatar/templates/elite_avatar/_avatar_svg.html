@@ -1,0 +1,76 @@
+{# Elite avatar artwork. Called twice (launcher + panel), so every id gets a prefix. #}
+{% macro avatar_svg(p, cls="") -%}
+<svg class="ea-avatar {{ cls }}" viewBox="0 0 200 200" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="{{ p }}-skin" cx="50%" cy="40%" r="65%">
+      <stop offset="0%" stop-color="#F6D4B6"/>
+      <stop offset="100%" stop-color="#E2AC86"/>
+    </radialGradient>
+    <linearGradient id="{{ p }}-blazer" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1B3E63"/>
+      <stop offset="100%" stop-color="#0D2440"/>
+    </linearGradient>
+    <linearGradient id="{{ p }}-scarf" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#B7A288"/>
+      <stop offset="100%" stop-color="#8F7A62"/>
+    </linearGradient>
+  </defs>
+
+  <g class="ea-body">
+    <path d="M26 200 C30 166 60 152 100 152 C140 152 170 166 174 200 Z" fill="url(#{{ p }}-blazer)"/>
+    <path d="M84 154 L100 188 L116 154 Z" fill="#FFFFFF"/>
+    <path d="M80 154 L100 196 L90 200 L62 162 Z" fill="#163556"/>
+    <path d="M120 154 L100 196 L110 200 L138 162 Z" fill="#163556"/>
+    <circle cx="128" cy="176" r="3.2" fill="#C8A24A"/>
+  </g>
+
+  <path class="ea-neck" d="M88 126 L88 156 Q100 164 112 156 L112 126 Z" fill="#DDA27E"/>
+
+  <g class="ea-head">
+    <!-- classic hair, back layer -->
+    <path class="ea-hair" d="M54 98 C50 52 76 32 100 32 C126 32 152 50 147 100 C146 128 140 148 132 158 L68 158 C60 148 54 128 54 98 Z" fill="#3B2A22"/>
+    <!-- hijab, back layer and drape -->
+    <path class="ea-hijab" d="M58 98 C56 52 80 34 100 34 C120 34 144 52 142 98 C142 124 136 142 128 152 C118 166 82 166 72 152 C64 142 58 124 58 98 Z" fill="url(#{{ p }}-scarf)"/>
+    <path class="ea-hijab" d="M66 136 C70 170 130 170 134 136 L140 168 C124 184 76 184 60 168 Z" fill="url(#{{ p }}-scarf)"/>
+
+    <ellipse cx="100" cy="94" rx="33" ry="39" fill="url(#{{ p }}-skin)"/>
+
+    <!-- classic hair, fringe -->
+    <path class="ea-hair" d="M66 86 C64 56 84 46 102 46 C122 46 138 58 136 86 C126 70 112 63 98 64 C84 66 73 73 66 86 Z" fill="#3B2A22"/>
+    <!-- hijab, front band over the forehead -->
+    <path class="ea-hijab" d="M64 94 C62 56 82 42 100 42 C118 42 138 56 136 94 C130 71 116 61 100 61 C84 61 70 71 64 94 Z" fill="url(#{{ p }}-scarf)"/>
+    <path class="ea-hijab" d="M70 72 C82 60 118 60 130 72" stroke="#7D6A54" stroke-width="1.4" fill="none"/>
+
+    <g class="ea-brows" stroke="#4A352B" stroke-width="2.6" stroke-linecap="round" fill="none">
+      <path d="M78 79 Q86 74 94 78"/>
+      <path d="M106 78 Q114 74 122 79"/>
+    </g>
+    <g class="ea-eyes">
+      <ellipse cx="86" cy="91" rx="4.3" ry="4.9" fill="#2B2220"/>
+      <ellipse cx="114" cy="91" rx="4.3" ry="4.9" fill="#2B2220"/>
+      <circle cx="87.6" cy="89.4" r="1.3" fill="#FFFFFF"/>
+      <circle cx="115.6" cy="89.4" r="1.3" fill="#FFFFFF"/>
+    </g>
+    <path d="M100 94 Q97 105 99 109 Q101 110 103.5 108.5" stroke="#C98E6E" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+    <circle cx="79" cy="107" r="6" fill="#F09C8F" opacity="0.25"/>
+    <circle cx="121" cy="107" r="6" fill="#F09C8F" opacity="0.25"/>
+
+    <g class="ea-mouth" transform="translate(100 121)">
+      <g class="ea-mouth-open">
+        <ellipse cx="0" cy="2.5" rx="9" ry="6.5" fill="#6E2B2B"/>
+        <rect x="-7" y="-0.5" width="14" height="3" rx="1.5" fill="#FFFFFF"/>
+      </g>
+      <path class="ea-lip-lower" d="M-10 1 Q0 8 10 1 Q0 4.5 -10 1 Z" fill="#B95F5B"/>
+      <path class="ea-lip-upper" d="M-11 0 Q-5 -3.2 0 -1 Q5 -3.2 11 0 Q5 1.2 0 1.2 Q-5 1.2 -11 0 Z" fill="#C96F6A"/>
+    </g>
+
+    <g class="ea-headset" fill="none" stroke="#26303D" stroke-linecap="round">
+      <path d="M63 90 C62 48 138 48 137 90" stroke-width="3"/>
+      <rect x="58" y="84" width="9" height="17" rx="4" fill="#26303D" stroke="none"/>
+      <rect x="133" y="84" width="9" height="17" rx="4" fill="#26303D" stroke="none"/>
+      <path d="M63 100 Q67 122 86 125" stroke-width="2.2"/>
+      <circle cx="87.5" cy="125" r="2.8" fill="#C8A24A" stroke="none"/>
+    </g>
+  </g>
+</svg>
+{%- endmacro %}
