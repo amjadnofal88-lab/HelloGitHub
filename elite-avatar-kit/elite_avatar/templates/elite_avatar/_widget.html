@@ -1,0 +1,72 @@
+{#
+  Elite AI avatar widget (النخبة للتأمين).
+  Include once in templates/quote.html, just before </body>:
+      {% include "elite_avatar/_widget.html" %}
+  Nothing confidential is rendered here. Colours and font are inherited
+  from the host page (see avatar.css, "Theme").
+#}
+{% from "elite_avatar/_avatar_svg.html" import avatar_svg %}
+{% set ea_style = elite_avatar_style if (elite_avatar_style is defined and elite_avatar_style in ("hijab", "classic")) else config.get("ELITE_AVATAR_STYLE", "hijab") %}
+<link rel="stylesheet" href="{{ url_for('elite_avatar.static', filename='avatar.css') }}">
+<div id="ea-root" class="ea-root ea-style-{{ ea_style }}"
+     data-api="{{ url_for('elite_avatar.api_health')|replace('/health', '') }}"
+     data-lang="{{ config.get('ELITE_AVATAR_DEFAULT_LANG', 'ar') }}"
+     {% if csrf_token is defined %}data-csrf="{{ csrf_token() }}"{% endif %}>
+
+  <button type="button" class="ea-launcher" aria-expanded="false" aria-controls="ea-panel">
+    <span class="ea-launcher-face">{{ avatar_svg("ea-l") }}</span>
+    <span class="ea-launcher-text">
+      <strong data-ui="launcher">اسأل نور</strong>
+      <small data-ui="role">مساعدة ذكاء اصطناعي</small>
+    </span>
+  </button>
+
+  <section id="ea-panel" class="ea-panel" role="dialog" aria-modal="false" aria-labelledby="ea-title" hidden>
+    <header class="ea-header">
+      <div class="ea-stage" aria-hidden="true">
+        {{ avatar_svg("ea-p", "ea-avatar-main") }}
+      </div>
+      <div class="ea-identity">
+        <h2 id="ea-title" class="ea-name" data-ui="title">نور</h2>
+        <span class="ea-badge" data-ui="role">مساعدة ذكاء اصطناعي</span>
+        <span class="ea-status" role="status" data-ui="ready">جاهزة تساعدك</span>
+      </div>
+      <div class="ea-tools">
+        <div class="ea-langs" role="group" aria-label="Language / اللغة / שפה">
+          <button type="button" data-lang="ar" aria-pressed="true">ع</button>
+          <button type="button" data-lang="en" aria-pressed="false">EN</button>
+          <button type="button" data-lang="he" aria-pressed="false">עב</button>
+        </div>
+        <div class="ea-tool-row">
+          <button type="button" class="ea-icon-btn ea-voice-toggle" aria-pressed="true" data-ui-title="voiceOn" title="الصوت شغّال">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="ea-wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          </button>
+          <button type="button" class="ea-icon-btn ea-close" data-ui-title="close" title="سكّر">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <p class="ea-disclosure" data-ui="disclosure">أنا مساعدة ذكاء اصطناعي، مش موظفة. نسخة تجريبية ببيانات وهمية: ما في بوالص ولا دفع.</p>
+
+    <div class="ea-log" aria-live="polite" aria-relevant="additions"></div>
+    <div class="ea-chips" role="group"></div>
+
+    <form class="ea-composer" autocomplete="off">
+      <button type="button" class="ea-mic" data-ui-title="mic" title="احكي بالصوت">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+      <input class="ea-input" type="text" maxlength="500" dir="auto" data-ui-placeholder="placeholder" placeholder="اكتب سؤالك هون…" aria-label="اكتب سؤالك هون…">
+      <button type="submit" class="ea-send" data-ui-title="send" title="إرسال">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5L21 3l-6.5 18-3-7.5L3 11.5z"/></svg>
+      </button>
+    </form>
+
+    <footer class="ea-footer">
+      <button type="button" class="ea-human" data-ui="human">👤 حوّلني لموظف</button>
+      <span class="ea-brand" data-ui="demoFooter">النخبة للتأمين · نسخة تجريبية</span>
+    </footer>
+  </section>
+</div>
+<script src="{{ url_for('elite_avatar.static', filename='avatar.js') }}" defer></script>

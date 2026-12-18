@@ -1,0 +1,48 @@
+/* Demo page only. The real quote.html keeps its own styles. */
+:root { --primary: #0E2A47; --accent: #C8A24A; }
+* { box-sizing: border-box; }
+body {
+  margin: 0; min-height: 100vh;
+  font-family: "Segoe UI", Tahoma, "Noto Sans Arabic", "Noto Kufi Arabic", "Arial", sans-serif;
+  background: linear-gradient(180deg, #F4F1EA 0%, #FBFAF7 60%);
+  color: #1A2330;
+}
+.demo-ribbon { background: #FFF3CF; color: #6B5214; text-align: center; font-size: 13px; padding: 6px 12px; border-bottom: 1px solid #EAD9A6; }
+.site-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 14px 28px; background: var(--primary); color: #fff;
+  border-bottom: 3px solid var(--accent);
+}
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand-mark {
+  width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center;
+  background: var(--accent); color: var(--primary); font-weight: 800; font-size: 22px;
+}
+.brand-text { display: flex; flex-direction: column; line-height: 1.2; }
+.brand-text small { color: #E8D7A8; letter-spacing: .5px; }
+.site-nav { display: flex; gap: 18px; font-size: 14px; color: #DCE5EF; }
+.quote-wrap { max-width: 920px; margin: 0 auto; padding: 36px 22px 140px; }
+.quote-hero h1 { margin: 0 0 8px; font-size: 30px; color: var(--primary); }
+.quote-hero p { margin: 0 0 24px; color: #4D5866; max-width: 620px; line-height: 1.8; }
+.quote-card {
+  background: #fff; border: 1px solid #E7E1D2; border-radius: 18px;
+  padding: 22px; box-shadow: 0 10px 30px rgba(14, 42, 71, .07); max-width: 560px;
+}
+.quote-card fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 14px; }
+.quote-card legend { font-weight: 700; color: var(--primary); margin-bottom: 6px; }
+.quote-card label { display: grid; gap: 6px; font-size: 14px; color: #4D5866; }
+.quote-card input, .quote-card select {
+  height: 42px; border: 1px solid #E7E1D2; border-radius: 10px; padding: 0 12px;
+  font: inherit; background: #F7F5F0;
+}
+.quote-card button {
+  height: 44px; border: 0; border-radius: 10px; background: var(--primary); color: #fff;
+  font: inherit; font-weight: 700; opacity: .55;
+}
+.quote-note { font-size: 12.5px; color: #6B7684; margin: 14px 0 0; }
+.style-switch { margin-top: 22px; font-size: 13.5px; color: #4D5866; display: flex; gap: 12px; align-items: center; }
+.style-switch a { color: var(--primary); font-weight: 600; }
+@media (max-width: 600px) {
+  .site-nav { display: none; }
+  .quote-hero h1 { font-size: 24px; }
+}
