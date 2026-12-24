@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>النخبة للتأمين · نموذج تجريبي للمساعدة الرقمية</title>
+  <link rel="stylesheet" href="{{ url_for('elite_avatar.static', filename='demo.css') }}">
+</head>
+<body>
+  {# Stand-in for templates/quote.html: lets the avatar run without quote-saas. #}
+  <div class="demo-ribbon">صفحة بديلة لـ templates/quote.html لأغراض التجربة فقط · كل البيانات وهمية</div>
+
+  <header class="site-header">
+    <div class="brand">
+      <span class="brand-mark">ن</span>
+      <span class="brand-text"><strong>النخبة للتأمين</strong><small>Elite Insurance</small></span>
+    </div>
+    <nav class="site-nav" aria-label="روابط تجريبية">
+      <span>التأمين</span><span>الترخيص</span><span>التقسيط</span>
+    </nav>
+  </header>
+
+  <main class="quote-wrap">
+    <section class="quote-hero">
+      <h1>اطلب عرض سعر لتأمين سيارتك</h1>
+      <p>هاي صفحة تجريبية بتحاكي صفحة عرض السعر. المساعدة الرقمية «نور» تحت على الجنب بتساعدك تختار الخدمة والشركة، وما بتعطي أسعار.</p>
+    </section>
+
+    <form class="quote-card" aria-label="نموذج عرض سعر تجريبي">
+      <fieldset disabled>
+        <legend>بيانات المركبة (معطّل بالنسخة التجريبية)</legend>
+        <label>نوع التأمين
+          <select><option>إلزامي</option><option>طرف ثالث</option><option>شامل</option></select>
+        </label>
+        <label>سنة الصنع <input type="text" placeholder="مثال تجريبي"></label>
+        <label>نوع المركبة <input type="text" placeholder="مثال تجريبي"></label>
+        <button type="button">احسب السعر</button>
+      </fieldset>
+      <p class="quote-note">الحساب الحقيقي بيصير عن طريق نظام التسعير المعتمد وموظف مرخّص.</p>
+    </form>
+
+    <aside class="style-switch" aria-label="شكل الأفاتار">
+      <span>شكل الأفاتار:</span>
+      <a href="?style=hijab&amp;ea=open">بحجاب</a>
+      <a href="?style=classic&amp;ea=open">بدون حجاب</a>
+    </aside>
+  </main>
+
+  {% include "elite_avatar/_widget.html" %}
+</body>
+</html>
